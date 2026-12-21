@@ -10,6 +10,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+
     steps:
       - name: Ambil source code
         uses: actions/checkout@v4
@@ -21,17 +24,21 @@ jobs:
           java-version: '17'
 
       - name: Siapkan Android SDK
-        uses: android-actions/setup-android@v3
+        run: |
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -n 1)
+          echo "Menggunakan: $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Siapkan Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Ekstrak proyek Android
-        run: unzip -o DietWoi-Android-wrapper.zip -x ".github/workflows/build-apk.yml"
+      - name: Ekstrak aplikasi
+        run: unzip -o DietWoi-Android-wrapper.zip 'app/*'
 
-      - name: Bangun APK
+      - name: Build APK
         run: gradle assembleDebug
 
       - name: Simpan APK
