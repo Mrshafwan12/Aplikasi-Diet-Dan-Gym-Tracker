@@ -25,7 +25,7 @@ jobs:
 
       - name: Siapkan Android SDK
         run: |
-          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -n 1)
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)
           echo "Menggunakan: $SDKMANAGER"
           yes | "$SDKMANAGER" --licenses || true
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
@@ -36,10 +36,15 @@ jobs:
           gradle-version: '8.9'
 
       - name: Ekstrak aplikasi
-        run: unzip -o DietWoi-Android-wrapper.zip 'app/*'
+        run: unzip -o DietWoi-Android-wrapper.zip 'app/*' -d .
+
+      - name: Samakan Java ke versi 17
+        run: |
+          find app -type f -name "build.gradle" -exec sed -i 's/VERSION_1_8/VERSION_17/g' {} +
+          find app -type f -name "build.gradle.kts" -exec sed -i 's/VERSION_1_8/VERSION_17/g' {} +
 
       - name: Build APK
-        run: gradle assembleDebug
+        run: gradle --no-daemon assembleDebug
 
       - name: Simpan APK
         uses: actions/upload-artifact@v4
