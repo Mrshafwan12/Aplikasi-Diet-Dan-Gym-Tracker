@@ -10,6 +10,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+
     steps:
       - name: Ambil source code
         uses: actions/checkout@v4
@@ -21,11 +24,11 @@ jobs:
           java-version: '17'
 
       - name: Siapkan Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)
+          echo "SDK Manager: $SDKMANAGER"
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses || true
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Siapkan Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -36,7 +39,7 @@ jobs:
         run: |
           unzip -o DietWoi-Android-wrapper.zip 'app/*' -d .
 
-      - name: Perbaiki konfigurasi Java
+      - name: Perbaiki Java dan Kotlin
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -44,20 +47,22 @@ jobs:
           p = Path("app/build.gradle.kts")
           s = p.read_text()
 
-          if "compileOptions" not in s:
-              s = s.replace(
-                  "android {",
-                  """android {
+          config = '''
               compileOptions {
                   sourceCompatibility = JavaVersion.VERSION_17
                   targetCompatibility = JavaVersion.VERSION_17
-              }""",
-                  1
-              )
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          '''
+
+          if "compileOptions" not in s:
+              s = s.replace("android {", "android {" + config, 1)
 
           p.write_text(s)
-          print("Konfigurasi Java 17 berhasil diterapkan.")
-          print(p.read_text())
+          print("Konfigurasi Java dan Kotlin:")
+          print(s)
           PY
 
       - name: Build APK
